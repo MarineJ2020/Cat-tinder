@@ -1,0 +1,248 @@
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #0e0e0e;
+    color: white;
+    overflow: hidden;
+}
+
+.app {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ---------- Zones ---------- */
+
+.zone {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    letter-spacing: 2px;
+    opacity: 0.18;
+    pointer-events: none;
+}
+
+.zone-like {
+    left: 0;
+    border-right: 3px solid #22c55e;
+    color: #22c55e;
+}
+
+.zone-nope {
+    right: 0;
+    border-left: 3px solid #ef4444;
+    color: #ef4444;
+}
+
+/* ---------- Card Stack ---------- */
+
+.stack {
+    position: relative;
+    width: 320px;
+    max-width: 90vw;
+    height: 420px;
+}
+
+.card {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #222;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+}
+
+    .card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        user-select: none;
+    }
+
+/* Ensure correct layering: lower index = top */
+.stack-card {
+    z-index: calc(10 - var(--stack-index));
+    transform: scale(calc(1 - (var(--stack-index) * 0.04))) translateY(calc(var(--stack-index) * 14px));
+    filter: blur(calc(var(--stack-index) * 3px));
+    opacity: calc(1 - (var(--stack-index) * 0.18));
+    transition: transform 0.35s ease, filter 0.35s ease, opacity 0.35s ease;
+}
+
+.top-card {
+    filter: blur(0px);
+    opacity: 1;
+}
+
+/* ---------- Pop Icon ---------- */
+
+.pop {
+    position: fixed;
+    font-size: 140px;
+    opacity: 0.25;
+    animation: pophold 0.6s ease-out forwards;
+    pointer-events: none;
+}
+
+.pop-like {
+    color: #22c55e;
+}
+
+.pop-nope {
+    color: #ef4444;
+}
+
+@keyframes pophold {
+    0% {
+        transform: scale(0.6);
+        opacity: 0;
+    }
+
+    30% {
+        transform: scale(1.2);
+        opacity: 0.35;
+    }
+
+    70% {
+        transform: scale(1.05);
+        opacity: 0.35;
+    }
+
+    100% {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+
+/* ---------- Idle Hint ---------- */
+
+.hint {
+    position: fixed;
+    bottom: 80px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    opacity: 0;
+    animation: hintfade 1.5s ease forwards;
+    color: #aaa;
+}
+
+@keyframes hintfade {
+    to {
+        opacity: 0.8;
+    }
+}
+
+.counter {
+    margin-top: 14px;
+    opacity: 0.5;
+}
+
+/* ---------- Results Layout ---------- */
+
+.comment {
+    font-size: 16px;
+    margin-bottom: 6px;
+    opacity: 0.9;
+}
+
+.progress-wrap {
+    width: 260px;
+    height: 6px;
+    background: #222;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0 18px;
+}
+
+.progress-bar {
+    height: 100%;
+    background: #22c55e;
+    transition: width 0.2s ease;
+}
+
+/* Clean responsive grid */
+.liked-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+    width: 90vw;
+    max-width: 600px;
+    margin-bottom: 10px;
+}
+
+/* Tile container */
+.result-tile {
+    position: relative;
+    width: 100%;
+    padding-top: 100%; /* square */
+    border-radius: 10px;
+    overflow: hidden;
+    background: #1a1a1a;
+}
+
+    .result-tile img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+/* Skeleton with spinner */
+.tile-skeleton {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #222 25%, #333 37%, #222 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.2s infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.spinner {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 3px solid #444;
+    border-top-color: #22c55e;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        background-position: 100% 0
+    }
+
+    100% {
+        background-position: 0 0
+    }
+}
+
+button {
+    margin-top: 12px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #444;
+    color: white;
+    cursor: pointer;
+}

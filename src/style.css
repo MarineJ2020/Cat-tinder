@@ -1,50 +1,53 @@
-﻿body {
+﻿@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+body {
     margin: 0;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: system-ui,-apple-system,sans-serif;
     background: #0a0a0a;
     color: white;
-    overflow-x: hidden; /* Prevent horizontal scroll glitches */
-    overflow-y: auto; /* Allow vertical scroll only for results */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
 }
 
 .app {
     min-height: 100vh;
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    isolation: isolate;
-    padding: 20px 0;
+    padding: clamp(12px,3vw,24px);
     box-sizing: border-box;
+    position: relative;
 }
 
-/* ─── Background canvas ─── (unchanged, performant) */
+/* background */
 .bg-canvas {
     position: fixed;
     inset: 0;
-    z-index: -10;
+    z-index: -5;
     pointer-events: none;
 }
 
-/* ─── Desktop Zones (NOPE left, LIKE right) ─── */
+/* UI overlay layer */
+.ui-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+}
+
+/* zones */
 .zone {
     position: fixed;
     top: 0;
     bottom: 0;
-    width: clamp(80px, 6vw, 100px);
+    width: clamp(70px,6vw,100px);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
     letter-spacing: 2px;
     opacity: 0.25;
-    pointer-events: none;
-    z-index: 5;
-    font-size: clamp(1.2em, 2.5vw, 1.4em);
-    transition: opacity 0.3s ease;
+    font-size: clamp(1rem,2.2vw,1.4rem);
 }
 
 .zone-like {
@@ -59,52 +62,12 @@
     color: #ef4444;
 }
 
-/* ─── Mobile Floating Badges (top-level, always defined) ─── */
-.mobile-zones {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 10; /* Above canvas, below stack */
-    display: none; /* Hidden by default */
-}
-
-.mobile-badge {
-    position: absolute;
-    font-weight: 700;
-    font-size: clamp(2rem, 8vw, 2.8rem);
-    letter-spacing: 3px;
-    opacity: 0.4;
-    padding: 10px 20px;
-    border-radius: 16px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    user-select: none;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.mobile-like {
-    top: clamp(5%, 1vh, 5%);
-    right: 5%;
-    color: #22c55e;
-    background: rgba(34, 197, 94, 0.15);
-    border: 2px solid rgba(34, 197, 94, 0.5);
-}
-
-.mobile-nope {
-    top: clamp(5%, 1vh, 5%); /* Same height as LIKE → horizontal */
-    left: 5%; /* ← FIXED: Opposite side for NOPE */
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.15);
-    border: 2px solid rgba(239, 68, 68, 0.5);
-}
-
-/* ─── Card Stack (optimized stacking) ─── */
+/* stack */
 .stack {
     position: relative;
-    width: clamp(280px, 85vw, 320px);
-    height: clamp(380px, 58vh, 420px);
-    z-index: 20;
+    width: clamp(260px,85vw,340px);
+    height: clamp(360px,60vh,460px);
+    z-index: 10;
 }
 
 .card {
@@ -117,9 +80,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    touch-action: pan-y pinch-zoom; /* Better mobile swipe */
     user-select: none;
-    will-change: transform; /* Perf hint for animations */
+    touch-action: pan-y pinch-zoom;
 }
 
     .card img {
@@ -131,29 +93,27 @@
 
 .stack-card {
     z-index: calc(10 - var(--stack-index));
-    transform: scale(calc(1 - var(--stack-index) * 0.04)) translateY(calc(var(--stack-index) * 14px));
-    filter: blur(calc(var(--stack-index) * 3px)) brightness(calc(1 - var(--stack-index) * 0.15));
-    opacity: calc(1 - var(--stack-index) * 0.18);
-    transition: all 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    transform: scale(calc(1 - var(--stack-index)*0.04)) translateY(calc(var(--stack-index)*14px));
+    filter: blur(calc(var(--stack-index)*3px)) brightness(calc(1 - var(--stack-index)*0.15));
+    opacity: calc(1 - var(--stack-index)*0.18);
+    transition: all 0.35s ease;
 }
 
 .top-card {
-    filter: blur(0) brightness(1);
+    filter: none;
     opacity: 1;
-    box-shadow: 0 25px 50px rgba(0,0,0,0.8);
 }
 
-/* ─── Pop Icon & Animations (unchanged) ─── */
+/* pop center fix */
 .pop {
     position: fixed;
     left: 50%;
     top: 50%;
-    transform: translate(-50%, -50%);
-    font-size: clamp(120px, 25vw, 160px);
-    opacity: 0.28;
-    pointer-events: none;
+    transform: translate(-50%,-50%);
+    font-size: clamp(100px,25vw,160px);
+    opacity: 0.35;
     z-index: 100;
-    animation: pophold 0.65s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+    animation: pophold 0.6s ease forwards;
 }
 
 .pop-like {
@@ -166,105 +126,103 @@
 
 @keyframes pophold {
     0% {
-        transform: translate(-50%, -50%) scale(0.5);
-        opacity: 0;
+        transform: translate(-50%,-50%) scale(0.5);
+        opacity: 0
     }
 
-    30% {
-        transform: translate(-50%, -50%) scale(1.25);
-        opacity: 0.38;
-    }
-
-    70% {
-        transform: translate(-50%, -50%) scale(1.08);
-        opacity: 0.38;
+    40% {
+        transform: translate(-50%,-50%) scale(1.2);
+        opacity: .4
     }
 
     100% {
-        transform: translate(-50%, -50%) scale(1);
-        opacity: 0;
+        transform: translate(-50%,-50%) scale(1);
+        opacity: 0
     }
 }
 
-@keyframes hintfade {
-    to {
-        opacity: 0.85;
+/* hint + finger */
+.hint-wrap {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(14vh,22vh,28vh);
+    transform: translateX(-50%);
+    text-align: center;
+    font-family: 'Poppins',sans-serif;
+    z-index: 60;
+}
+
+.hint-text {
+    font-size: clamp(1.1rem,3vw,1.6rem);
+    opacity: 0.85;
+}
+
+.hint-finger {
+    font-size: clamp(2rem,6vw,3rem);
+    margin-top: 8px;
+    animation: fingerMove 1.4s ease-in-out infinite;
+    opacity: 0.8;
+}
+
+@keyframes fingerMove {
+    0% {
+        transform: translateX(-40px)
+    }
+
+    50% {
+        transform: translateX(40px)
+    }
+
+    100% {
+        transform: translateX(-40px)
     }
 }
 
-/* ─── UI Elements ─── */
-.hint {
-    position: absolute;
-    bottom: clamp(8%, 10vh, 10%);
+/* counter */
+.counter {
+    position: fixed;
+    bottom: clamp(12px,3vh,24px);
+    font-size: clamp(0.9rem,2vw,1.1rem);
+    opacity: 0.6;
     left: 50%;
     transform: translateX(-50%);
-    font-size: clamp(13px, 2.5vw, 15px);
-    letter-spacing: 1px;
-    opacity: 0;
-    animation: hintfade 1.6s ease forwards;
-    color: #aaa;
-    z-index: 30;
-    pointer-events: none;
-    text-align: center;
-    max-width: 90%;
-    padding: 0 clamp(20px, 5vw, 30px);
-    white-space: nowrap;
 }
 
-.counter {
-    margin-top: clamp(12px, 3vh, 16px);
-    font-size: 1.1em;
-    opacity: 0.55;
-    z-index: 30;
-}
-
-/* ─── Results Screen (scrollable, mobile-first) ─── */
+/* results */
 .results {
-    justify-content: flex-start !important;
-    padding: clamp(20px, 8vh, 40px) 20px 20px;
+    justify-content: flex-start;
+    padding: clamp(16px,6vw,40px);
     text-align: center;
-    gap: 16px;
-}
-
-h1 {
-    margin: 0 0 12px;
-    font-size: clamp(1.6rem, 6vw, 2.1rem);
-}
-
-.comment {
-    font-size: clamp(1rem, 4vw, 1.1rem);
-    opacity: 0.92;
-    margin-bottom: 12px;
+    gap: 12px;
 }
 
 .progress-wrap {
-    width: clamp(240px, 80vw, 280px);
+    width: clamp(220px,80vw,320px);
     height: 8px;
     background: #222;
     border-radius: 6px;
     overflow: hidden;
-    margin: 16px auto;
+    margin: 12px auto;
 }
 
 .progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #22c55e, #4ade80);
+    background: linear-gradient(90deg,#22c55e,#4ade80);
     transition: width 0.25s ease-out;
 }
 
 .liked-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 18vw, 110px), 1fr));
-    gap: clamp(8px, 2vw, 12px);
-    width: min(90vw, 640px);
+    grid-template-columns: repeat(auto-fill,minmax(clamp(90px,20vw,120px),1fr));
+    gap: clamp(8px,2vw,14px);
+    width: min(92vw,700px);
     margin: 20px auto;
-    justify-items: center;
 }
 
+/* FIX: relative tile */
 .result-tile {
+    position: relative;
     aspect-ratio: 1;
-    width: 100%;
-    max-width: clamp(90px, 18vw, 110px);
     border-radius: 12px;
     overflow: hidden;
     background: #181818;
@@ -279,8 +237,9 @@ h1 {
     }
 
 .tile-skeleton {
+    position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #222 25%, #333 37%, #222 63%);
+    background: linear-gradient(90deg,#222 25%,#333 37%,#222 63%);
     background-size: 400% 100%;
     animation: shimmer 1.4s infinite;
     display: flex;
@@ -289,8 +248,8 @@ h1 {
 }
 
 .spinner {
-    width: clamp(20px, 5vw, 28px);
-    height: clamp(20px, 5vw, 28px);
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     border: 3px solid #444;
     border-top-color: #22c55e;
@@ -299,105 +258,34 @@ h1 {
 
 @keyframes spin {
     to {
-        transform: rotate(360deg);
+        transform: rotate(360deg)
     }
 }
 
 @keyframes shimmer {
     0% {
-        background-position: 100% 0;
+        background-position: 100% 0
     }
 
     100% {
-        background-position: 0 0;
+        background-position: 0 0
     }
 }
 
 button {
     margin-top: 20px;
-    padding: 12px 24px;
-    font-size: 1.1rem;
+    padding: clamp(10px,2vw,14px) clamp(18px,4vw,28px);
+    font-size: clamp(1rem,2.5vw,1.2rem);
     border: none;
     border-radius: 10px;
     background: #444;
     color: white;
     cursor: pointer;
-    transition: all 0.2s ease;
 }
 
-    button:hover {
-        background: #555;
-        transform: translateY(-1px);
-    }
-
-    button:active {
-        transform: translateY(0);
-    }
-
-/* ─── SINGLE Comprehensive Mobile Breakpoint ─── (fixes nesting issues) */
-@media (max-width: 600px), (max-aspect-ratio: 3/4), (orientation: portrait) {
-    /* Hide desktop zones completely */
-    .zone-like,
-    .zone-nope {
-        display: none !important;
-    }
-
-    /* Show mobile badges */
-    .mobile-zones {
-        display: block;
-    }
-
-    /* Shrink stack for badge breathing room */
-    .stack {
-        max-width: 84vw;
-    }
-
-    /* Adjust hint below badges */
-    .hint {
-        bottom: clamp(25%, 28vh, 28%);
-        font-size: 13px;
-    }
-
-    /* Results tweaks */
-    .results {
-        padding-top: clamp(15px, 6vh, 20px);
-    }
-}
-
-/* Ultra-tall portrait (iPhone-style) */
-@media (max-width: 480px) and (min-height: 750px) {
-    .mobile-like {
-        top: 6%;
-    }
-
-    .mobile-nope {
-        top: 6%;
-    }
-
-    .stack {
-        height: 52vh;
-    }
-}
-
-/* Low-height landscapes */
-@media (max-height: 500px) {
-    .app {
-        justify-content: flex-start;
-        padding-top: 10px;
-    }
-
-    .hint {
-        bottom: 5%;
-    }
-
-    .counter {
-        margin-top: 8px;
-    }
-}
-
-/* High-DPR perf (your 1.25 device) */
-@media (-webkit-min-device-pixel-ratio: 1.25), (min-resolution: 120dpi) {
-    .card {
-        image-rendering: -webkit-optimize-contrast;
+/* mobile tweaks */
+@media (max-width:600px) {
+    .zone {
+        display: none;
     }
 }

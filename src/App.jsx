@@ -1,16 +1,28 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 
-const TOTAL_CATS = 12
-const SWIPE_DISTANCE = 120
-const SWIPE_VELOCITY = 0.5
+const USE_PLACEHOLDER_IMAGES = false
+const PLACEHOLDER_URL = "https://placehold.co/600x800?text=Cat"
+const ENABLE_MOUSE_REPEL_ON_MOBILE = false
 
-// Background constants unchanged
-const GRID_COLS = 40
-const GRID_ROWS = 24
-const BASE_OPACITY = 0.06
+const TOTAL_CATS = 12
+const SWIPE_THRESHOLD = 120
+const VELOCITY_THRESHOLD = 0.5
+
+const HINT_BASE_SIZE = 1.1
+const HINT_PULSE_AMPLITUDE = 0.25
+const HINT_PULSE_SPEED = 0.004
+
+// --- Background Settings ---
+const GRID_COLS_DEFAULT = 24
+const GRID_ROWS_DEFAULT = 14
+
+// Opacity Control
+const BASE_OPACITY = 0.2
+const NOISE_AMPLITUDE = 0.11    
+const GLOBAL_OPACITY_SCALE = 0.3
+
 const NOISE_SPEED = 0.0008
-const NOISE_SCALE = 0.004
-const NOISE_AMPLITUDE = 0.08
+const NOISE_SCALE = 0.014
 const MOUSE_RADIUS = 180
 const REPEL_STRENGTH = 2.6
 const SPRING_STRENGTH = 0.07
@@ -19,34 +31,38 @@ const SHOCKWAVE_SPEED = 10
 const SHOCKWAVE_STRENGTH = 3.2
 const SHOCKWAVE_WIDTH = 60
 
+// --- Result Rain Settings ---
+const RAIN_SPEED_BASE = 2.5
+const RAIN_SPEED_VAR = 1.5
+
+const isMobile = window.matchMedia("(pointer: coarse)").matches
+
 function makeCats() {
     return Array.from({ length: TOTAL_CATS }, (_, i) => ({
         id: i,
-        url: `https://cataas.com/cat?random=${Math.random()}`
+        url: USE_PLACEHOLDER_IMAGES
+            ? `${PLACEHOLDER_URL}&id=${i}`
+            : `https://cataas.com/cat?random=${Math.random()}`
     }))
 }
 
-/* ---- Simplex noise (unchanged) ---- */
+// --- Noise Module ---
 const noise = (function () {
     const module = {}
     function Grad(x, y, z) { this.x = x; this.y = y; this.z = z }
     Grad.prototype.dot2 = function (x, y) { return this.x * x + this.y * y }
-    const grad3 = [
-        new Grad(1, 1, 0), new Grad(-1, 1, 0), new Grad(1, -1, 0), new Grad(-1, -1, 0),
-        new Grad(1, 0, 1), new Grad(-1, 0, 1), new Grad(1, 0, -1), new Grad(-1, 0, -1),
-        new Grad(0, 1, 1), new Grad(0, -1, 1), new Grad(0, 1, -1), new Grad(0, -1, -1)
-    ]
-    const p = [151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225, 140, 36, 103, 30, 69, 142, 8, 99, 37, 240, 21, 10, 23, 190, 6, 148, 247, 120, 234, 75, 0, 26, 197, 62, 94, 252, 219, 203, 117, 35, 11, 32, 57, 177, 33, 88, 237, 149, 56, 87, 174, 20, 125, 136, 171, 168, 68, 175, 74, 165, 71, 134, 139, 48, 27, 166, 77, 146, 158, 231, 83, 111, 229, 122, 60, 211, 133, 230, 220, 105, 92, 41, 55, 46, 245, 40, 244, 102, 143, 54, 65, 25, 63, 161, 1, 216, 80, 73, 209, 76, 132, 187, 208, 89, 18, 169, 200, 196, 135, 130, 116, 188, 159, 86, 164, 100, 109, 198, 173, 186, 3, 64, 52, 217, 226, 250, 124, 123, 5, 202, 38, 147, 118, 126, 255, 82, 85, 212, 207, 206, 59, 227, 47, 16, 58, 17, 182, 189, 28, 42, 223, 183, 170, 213, 119, 248, 152, 2, 44, 154, 163, 70, 221, 153, 101, 155, 167, 43, 172, 9, 129, 22, 39, 253, 19, 98, 108, 110, 79, 113, 224, 232, 178, 185, 112, 104, 218, 246, 97, 228, 251, 34, 242, 193, 238, 210, 144, 12, 191, 179, 162, 241, 81, 51, 145, 235, 249, 14, 239, 107, 49, 192, 214, 31, 181, 199, 106, 157, 184, 84, 204, 176, 115, 121, 50, 45, 127, 4, 150, 254, 138, 236, 205, 93, 222, 114, 67, 29, 24, 72, 243, 141, 128, 195, 78, 66, 215, 61, 156, 180]
+    const grad3 = [new Grad(1, 1, 0), new Grad(-1, 1, 0), new Grad(1, -1, 0), new Grad(-1, -1, 0),
+    new Grad(1, 0, 1), new Grad(-1, 0, 1), new Grad(1, 0, -1), new Grad(-1, 0, -1),
+    new Grad(0, 1, 1), new Grad(0, -1, 1), new Grad(0, 1, -1), new Grad(0, -1, -1)]
+    const p = [...Array(256)].map((_, i) => i).sort(() => Math.random() - 0.5)
     const perm = new Array(512), gradP = new Array(512)
     module.seed = function (seed) {
-        seed = Math.floor(seed * 65536)
         for (let i = 0; i < 256; i++) {
-            let v = p[i] ^ (i % 2 ? seed & 255 : (seed >> 8) & 255)
-            perm[i] = perm[i + 256] = v
-            gradP[i] = gradP[i + 256] = grad3[v % 12]
+            perm[i] = perm[i + 256] = p[i]
+            gradP[i] = gradP[i + 256] = grad3[p[i] % 12]
         }
     }
-    module.seed(Math.random())
+    module.seed()
     const F2 = 0.5 * (Math.sqrt(3) - 1)
     const G2 = (3 - Math.sqrt(3)) / 6
     module.simplex2 = function (xin, yin) {
@@ -79,36 +95,57 @@ const noise = (function () {
 })()
 
 export default function App() {
+    const [gameState, setGameState] = useState('welcome')
     const [cats] = useState(makeCats)
     const [index, setIndex] = useState(0)
     const [liked, setLiked] = useState([])
-    const [disliked, setDisliked] = useState([])
-    const [pos, setPos] = useState({ x: 0, y: 0 })
-    const [dragging, setDragging] = useState(false)
-    const [locked, setLocked] = useState(false)
-    const [flyDir, setFlyDir] = useState(null)
-    const [pop, setPop] = useState(null)
-
     const [showHint, setShowHint] = useState(false)
+    const [hintPulse, setHintPulse] = useState(0)
+
+    const topCardRef = useRef(null)
+    const likeIndicatorRef = useRef(null)
+    const nopeIndicatorRef = useRef(null)
+
+    const dragInfo = useRef({ startX: 0, startY: 0, currentX: 0, currentY: 0, startTime: 0, isDragging: false, locked: false })
     const idleTimer = useRef(null)
 
-    const current = cats[index]
-    const stack = [cats[index], cats[index + 1], cats[index + 2], cats[index + 3]].filter(Boolean)
-
+    // Canvas Refs
     const canvasRef = useRef(null)
     const particlesRef = useRef([])
     const mouseRef = useRef({ x: -9999, y: -9999, active: false })
     const shockwaveRef = useRef(null)
-    const start = useRef({ x: 0, y: 0, time: 0 })
+
+    const current = cats[index]
+    const stack = [cats[index], cats[index + 1], cats[index + 2], cats[index + 3]].filter(Boolean)
 
     useEffect(() => {
+        let raf
+        const loop = t => {
+            setHintPulse(Math.sin(t * HINT_PULSE_SPEED))
+            raf = requestAnimationFrame(loop)
+        }
+        raf = requestAnimationFrame(loop)
+        return () => cancelAnimationFrame(raf)
+    }, [])
+
+    useEffect(() => {
+        document.body.style.overflow = "hidden"
+        return () => document.body.style.overflow = ""
+    }, [])
+
+    // --- Main Background Particle System ---
+    useEffect(() => {
         const canvas = canvasRef.current
-        if (!canvas) return
-        const ctx = canvas.getContext('2d')
+        const ctx = canvas.getContext('2d', { alpha: false })
+        let GRID_COLS = GRID_COLS_DEFAULT
+        let GRID_ROWS = GRID_ROWS_DEFAULT
 
         const resize = () => {
             canvas.width = window.innerWidth
             canvas.height = window.innerHeight
+            const vertical = window.innerHeight > window.innerWidth
+            GRID_COLS = vertical ? GRID_ROWS_DEFAULT / 2 : GRID_COLS_DEFAULT
+            GRID_ROWS = vertical ? GRID_COLS_DEFAULT / 2 : GRID_ROWS_DEFAULT
             const gw = canvas.width / GRID_COLS
             const gh = canvas.height / GRID_ROWS
             const arr = []
@@ -125,18 +162,23 @@ export default function App() {
         window.addEventListener('resize', resize)
 
         let raf
-        const animate = (time) => {
+        const animate = time => {
             raf = requestAnimationFrame(animate)
-            ctx.clearRect(0, 0, canvas.width, canvas.height)
-            const mx = mouseRef.current.x
-            const my = mouseRef.current.y
+
+            // FIX SMEAR: Reset alpha before clearing
+            ctx.globalAlpha = 1.0
+            ctx.fillStyle = '#0a0a0a'
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+            const allowMouse = (!isMobile || ENABLE_MOUSE_REPEL_ON_MOBILE)
 
             particlesRef.current.forEach(p => {
                 p.vx += (p.baseX - p.x) * SPRING_STRENGTH
                 p.vy += (p.baseY - p.y) * SPRING_STRENGTH
 
-                if (mouseRef.current.active) {
-                    const dx = p.x - mx, dy = p.y - my
+                if (allowMouse && mouseRef.current.active) {
+                    const dx = p.x - mouseRef.current.x
+                    const dy = p.y - mouseRef.current.y
                     const dist = Math.hypot(dx, dy)
                     if (dist < MOUSE_RADIUS && dist > 1) {
                         const force = (1 - dist / MOUSE_RADIUS) ** 1.6 * REPEL_STRENGTH
@@ -147,11 +189,12 @@ export default function App() {
 
                 if (shockwaveRef.current) {
                     const sw = shockwaveRef.current
-                    const dx = p.x - sw.x, dy = p.y - sw.y
+                    const dx = p.x - sw.x
+                    const dy = p.y - sw.y
                     const dist = Math.hypot(dx, dy)
-                    const ringDiff = Math.abs(dist - sw.radius)
-                    if (ringDiff < SHOCKWAVE_WIDTH) {
-                        const force = (1 - ringDiff / SHOCKWAVE_WIDTH) ** 1.5 * SHOCKWAVE_STRENGTH
+                    const ring = Math.abs(dist - sw.radius)
+                    if (ring < SHOCKWAVE_WIDTH) {
+                        const force = (1 - ring / SHOCKWAVE_WIDTH) ** 1.5 * SHOCKWAVE_STRENGTH
                         p.vx += (dx / dist) * force
                         p.vy += (dy / dist) * force
                     }
@@ -160,14 +203,13 @@ export default function App() {
                 p.vx *= DAMPING; p.vy *= DAMPING
                 p.x += p.vx; p.y += p.vy
 
-                const rawN = noise.simplex2(
-                    p.baseX * NOISE_SCALE,
-                    p.baseY * NOISE_SCALE + time * NOISE_SPEED + p.phase * 0.2
-                )
+                // Rendering
+                const rawN = noise.simplex2(p.baseX * NOISE_SCALE, p.baseY * NOISE_SCALE + time * NOISE_SPEED + p.phase)
                 const n = (rawN + 1) / 2
-                const opacity = BASE_OPACITY + n * NOISE_AMPLITUDE
 
-                ctx.globalAlpha = Math.max(0.02, opacity)
+                const calculatedAlpha = (BASE_OPACITY + n * NOISE_AMPLITUDE) * GLOBAL_OPACITY_SCALE
+                ctx.globalAlpha = Math.max(0, calculatedAlpha)
+
                 ctx.font = `${Math.min(canvas.width / GRID_COLS, canvas.height / GRID_ROWS) * 0.75}px system-ui`
                 ctx.textAlign = 'center'
                 ctx.textBaseline = 'middle'
@@ -176,207 +218,282 @@ export default function App() {
             })
 
             if (shockwaveRef.current) {
-                const sw = shockwaveRef.current
-                sw.radius += sw.speed
-                if (sw.radius > sw.maxRadius) shockwaveRef.current = null
+                shockwaveRef.current.radius += SHOCKWAVE_SPEED
+                if (shockwaveRef.current.radius > Math.hypot(window.innerWidth, window.innerHeight))
+                    shockwaveRef.current = null
             }
         }
         raf = requestAnimationFrame(animate)
-        return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
+        return () => cancelAnimationFrame(raf)
     }, [])
 
     useEffect(() => {
-        const onMove = e => {
-            mouseRef.current = { x: e.clientX, y: e.clientY, active: true }
-        }
+        if (isMobile) return
+        const onMove = e => mouseRef.current = { x: e.clientX, y: e.clientY, active: true }
         const onLeave = () => mouseRef.current.active = false
         window.addEventListener('mousemove', onMove)
         window.addEventListener('mouseleave', onLeave)
-        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseleave', onLeave) }
+        return () => {
+            window.removeEventListener('mousemove', onMove)
+            window.removeEventListener('mouseleave', onLeave)
+        }
     }, [])
 
     function resetIdle() {
-        setShowHint(false)
         clearTimeout(idleTimer.current)
-        idleTimer.current = setTimeout(() => setShowHint(true), 8000)
+        setShowHint(false)
+        idleTimer.current = setTimeout(() => setShowHint(true), 2500)
+    }
+    useEffect(() => { resetIdle() }, [])
+
+    function updateCardTransform(x, y) {
+        if (!topCardRef.current) return
+        const rot = x * 0.05
+        topCardRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rot}deg)`
+
+        if (likeIndicatorRef.current && nopeIndicatorRef.current) {
+            const width = window.innerWidth * 0.5
+            const progress = x / width
+
+            if (x > 0) {
+                const intensity = Math.min(progress, 1)
+                likeIndicatorRef.current.style.opacity = intensity
+                likeIndicatorRef.current.style.transform = `scale(${1 + intensity * 0.5}) translateY(-50%)`
+                nopeIndicatorRef.current.style.opacity = 0
+            } else {
+                const intensity = Math.min(Math.abs(progress), 1)
+                nopeIndicatorRef.current.style.opacity = intensity
+                nopeIndicatorRef.current.style.transform = `scale(${1 + intensity * 0.5}) translateY(-50%)`
+                likeIndicatorRef.current.style.opacity = 0
+            }
+        }
     }
 
-    useEffect(() => { resetIdle(); return () => clearTimeout(idleTimer.current) }, [])
-
-    function handleStart(x, y) {
-        if (locked) return
+    function handleStart(cx, cy) {
+        if (dragInfo.current.locked || gameState !== 'playing') return
         resetIdle()
-        start.current = { x, y, time: Date.now() }
-        setDragging(true)
+        dragInfo.current.isDragging = true
+        dragInfo.current.startX = cx
+        dragInfo.current.startY = cy
+        dragInfo.current.startTime = Date.now()
+
+        if (topCardRef.current) {
+            topCardRef.current.style.transition = 'none'
+        }
     }
 
-    function handleMove(x, y) {
-        if (!dragging || locked) return
-        setPos({ x: x - start.current.x, y: y - start.current.y })
+    function handleMove(cx, cy) {
+        if (!dragInfo.current.isDragging || dragInfo.current.locked) return
+        const dx = cx - dragInfo.current.startX
+        const dy = cy - dragInfo.current.startY
+        dragInfo.current.currentX = dx
+        dragInfo.current.currentY = dy
+        updateCardTransform(dx, dy)
     }
 
     function handleEnd() {
-        if (!dragging || locked) return
-        setDragging(false)
-        const dx = pos.x
-        const dt = Date.now() - start.current.time
+        if (!dragInfo.current.isDragging || dragInfo.current.locked) return
+        dragInfo.current.isDragging = false
+
+        const dx = dragInfo.current.currentX
+        const dt = Date.now() - dragInfo.current.startTime
         const velocity = Math.abs(dx / dt)
-        if (dx > SWIPE_DISTANCE || (dx > 20 && velocity > SWIPE_VELOCITY)) commitSwipe("like")
-        else if (dx < -SWIPE_DISTANCE || (dx < -20 && velocity > SWIPE_VELOCITY)) commitSwipe("nope")
-        else setPos({ x: 0, y: 0 })
+
+        if (dx > SWIPE_THRESHOLD || (dx > 20 && velocity > VELOCITY_THRESHOLD)) {
+            commitSwipe("like")
+        } else if (dx < -SWIPE_THRESHOLD || (dx < -20 && velocity > VELOCITY_THRESHOLD)) {
+            commitSwipe("nope")
+        } else {
+            if (topCardRef.current) {
+                topCardRef.current.style.transition = 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)'
+                topCardRef.current.style.transform = 'translate3d(0,0,0) rotate(0deg)'
+            }
+            if (likeIndicatorRef.current) likeIndicatorRef.current.style.opacity = 0
+            if (nopeIndicatorRef.current) nopeIndicatorRef.current.style.opacity = 0
+        }
+
+        dragInfo.current.currentX = 0
+        dragInfo.current.currentY = 0
     }
 
     function commitSwipe(type) {
-        setLocked(true)
-        setFlyDir(type)
-        setPop(type)
-        shockwaveRef.current = {
-            x: window.innerWidth / 2,
-            y: window.innerHeight / 2,
-            radius: 40,
-            speed: SHOCKWAVE_SPEED,
-            maxRadius: Math.hypot(window.innerWidth, window.innerHeight) * 0.8,
-            type
+        dragInfo.current.locked = true
+        shockwaveRef.current = { x: window.innerWidth / 2, y: window.innerHeight / 2, radius: 40 }
+
+        if (topCardRef.current) {
+            const destX = type === "like" ? window.innerWidth + 200 : -window.innerWidth - 200
+            const rot = type === "like" ? 30 : -30
+            topCardRef.current.style.transition = 'transform 0.4s ease-out'
+            topCardRef.current.style.transform = `translate3d(${destX}px, 0, 0) rotate(${rot}deg)`
         }
+
+        if (likeIndicatorRef.current) likeIndicatorRef.current.style.opacity = 0
+        if (nopeIndicatorRef.current) nopeIndicatorRef.current.style.opacity = 0
+
         setTimeout(() => {
             if (type === "like") setLiked(p => [...p, current])
-            else setDisliked(p => [...p, current])
-            setFlyDir(null); setPop(null); setPos({ x: 0, y: 0 })
-            setIndex(p => p + 1)
-            setLocked(false)
-        }, 350)
-    }
 
-    if (index >= cats.length) {
-        return <Results liked={liked} total={cats.length} />
+            if (index >= cats.length - 1) {
+                setGameState('results')
+            } else {
+                setIndex(p => p + 1)
+            }
+
+            dragInfo.current.locked = false
+            resetIdle()
+        }, 300)
     }
 
     return (
         <div className="app">
-
+            {/* Main Background: Fixed behind everything */}
             <canvas ref={canvasRef} className="bg-canvas" />
 
-            {/* fixed overlay layer */}
-            <div className="ui-overlay">
-
-                <div className="zone zone-like">LIKE</div>
-                <div className="zone zone-nope">NOPE</div>
-
-                {pop && (
-                    <div className={`pop pop-${pop}`}>
-                        {pop === "like" ? "❤" : "✕"}
+            {gameState === 'welcome' && (
+                <div className="welcome-screen" onClick={() => setGameState('playing')}>
+                    <div className="logo-container">
+                        <img src="/CatTinderLogo.png" alt="Cat Tinder" className="logo" />
+                        <p className="tap-start">Tap to Start</p>
                     </div>
-                )}
+                </div>
+            )}
 
-                {showHint && (
-                    <div className="hint-wrap">
-                        <div className="hint-text">Swipe right to like · Swipe left to skip</div>
-                        <div className="hint-finger">👆</div>
+            {gameState === 'results' && (
+                <Results liked={liked} total={cats.length} />
+            )}
+
+            {gameState === 'playing' && (
+                <>
+                    <div className="ui-overlay">
+                        <div ref={likeIndicatorRef} className="edge-indicator like">❤</div>
+                        <div ref={nopeIndicatorRef} className="edge-indicator nope">✕</div>
+
+                        {showHint && (
+                            <div className="hint-wrap"
+                                style={{ fontSize: `${HINT_BASE_SIZE + hintPulse * HINT_PULSE_AMPLITUDE}rem` }}>
+                                <div className="hint-text">Swipe right to like · Swipe left to skip</div>
+                                <div className="hint-finger">👆</div>
+                            </div>
+                        )}
+
+                        <p className="counter">{index + 1} / {cats.length}</p>
                     </div>
-                )}
 
-                <p className="counter">{index + 1} / {cats.length}</p>
-            </div>
-
-            <div className="stack">
-                {stack.map((cat, i) => {
-                    const isTop = i === 0
-                    let style = { "--stack-index": i }
-
-                    if (isTop) {
-                        style.transform = `translate(${pos.x}px,${pos.y}px) rotate(${pos.x * 0.04}deg)`
-                        style.transition = dragging ? "none" : "transform 0.18s ease-out"
-                        if (flyDir === "like") {
-                            style.transform = `translate(120vw,${pos.y}px) rotate(25deg)`
-                            style.transition = "transform 0.35s ease-in"
-                        }
-                        if (flyDir === "nope") {
-                            style.transform = `translate(-120vw,${pos.y}px) rotate(-25deg)`
-                            style.transition = "transform 0.35s ease-in"
-                        }
-                    }
-
-                    return (
-                        <div key={cat.id}
-                            className={`card stack-card ${isTop ? "top-card" : ""}`}
-                            style={style}
-                            onMouseDown={isTop ? e => handleStart(e.clientX, e.clientY) : undefined}
-                            onMouseMove={isTop ? e => handleMove(e.clientX, e.clientY) : undefined}
-                            onMouseUp={isTop ? handleEnd : undefined}
-                            onMouseLeave={isTop ? handleEnd : undefined}
-                            onTouchStart={isTop ? e => handleStart(e.touches[0].clientX, e.touches[0].clientY) : undefined}
-                            onTouchMove={isTop ? e => handleMove(e.touches[0].clientX, e.touches[0].clientY) : undefined}
-                            onTouchEnd={isTop ? handleEnd : undefined}
-                        >
-                            <img src={cat.url} draggable="false" alt="" />
-                        </div>
-                    )
-                })}
-            </div>
+                    <div className="stack">
+                        {stack.map((cat, i) => {
+                            const isTop = i === 0
+                            return (
+                                <div key={cat.id}
+                                    ref={isTop ? topCardRef : null}
+                                    className={`card stack-card ${isTop ? "top-card" : ""}`}
+                                    style={{ "--stack-index": i }}
+                                    onMouseDown={isTop ? e => handleStart(e.clientX, e.clientY) : undefined}
+                                    onMouseMove={isTop ? e => handleMove(e.clientX, e.clientY) : undefined}
+                                    onMouseUp={isTop ? handleEnd : undefined}
+                                    onMouseLeave={isTop ? handleEnd : undefined}
+                                    onTouchStart={isTop ? e => handleStart(e.touches[0].clientX, e.touches[0].clientY) : undefined}
+                                    onTouchMove={isTop ? e => { e.preventDefault(); handleMove(e.touches[0].clientX, e.touches[0].clientY) } : undefined}
+                                    onTouchEnd={isTop ? handleEnd : undefined}
+                                >
+                                    <img src={cat.url} draggable="false" alt="" />
+                                </div>
+                            )
+                        })}
+                    </div>
+                </>
+            )}
         </div>
     )
 }
-
-/* ---- Results ---- */
 
 function Results({ liked, total }) {
-    const [progress, setProgress] = useState(0)
+    const canvasRef = useRef(null)
+
     useEffect(() => {
-        let p = 0
-        const t = setInterval(() => {
-            p += 5
-            if (p >= 100) { p = 100; clearInterval(t) }
-            setProgress(p)
-        }, 50)
-        return () => clearInterval(t)
+        document.body.style.overflow = "auto"
     }, [])
 
-    const percentage = Math.round((liked.length / total) * 100)
-    let comment = "Balanced feline appreciation."
-    if (percentage === 0) comment = "Cold as a cucumber."
-    else if (percentage < 30) comment = "Selective taste."
-    else if (percentage < 70) comment = "Balanced feline appreciation."
-    else if (percentage < 100) comment = "Certified cat lover."
-    else comment = "You have become one with the cats."
+    useEffect(() => {
+        const canvas = canvasRef.current
+        const ctx = canvas.getContext('2d')
+        let w = canvas.width = window.innerWidth
+        let h = canvas.height = window.innerHeight
+
+        const dropCount = Math.max(10, Math.min(150, liked.length * 12))
+
+        const drops = Array.from({ length: dropCount }, () => ({
+            x: Math.random() * w,
+            y: Math.random() * h - h,
+            v: RAIN_SPEED_BASE + Math.random() * RAIN_SPEED_VAR,
+            size: 14 + Math.random() * 20,
+            opacity: (BASE_OPACITY + Math.random() * NOISE_AMPLITUDE) * GLOBAL_OPACITY_SCALE * 2
+        }))
+
+        const resize = () => {
+            w = canvas.width = window.innerWidth
+            h = canvas.height = window.innerHeight
+        }
+        window.addEventListener('resize', resize)
+
+        let raf
+        const animate = () => {
+            raf = requestAnimationFrame(animate)
+
+            // FIX SMEAR: Reset alpha before clearing
+            ctx.globalAlpha = 1.0
+            ctx.clearRect(0, 0, w, h)
+
+            drops.forEach(d => {
+                d.y += d.v
+                if (d.y > h + 50) {
+                    d.y = -50
+                    d.x = Math.random() * w
+                }
+
+                ctx.globalAlpha = d.opacity
+                ctx.font = `${d.size}px system-ui`
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                ctx.fillStyle = '#fff'
+                ctx.fillText('🐱', d.x, d.y)
+            })
+        }
+        raf = requestAnimationFrame(animate)
+        return () => cancelAnimationFrame(raf)
+    }, [liked.length])
+
+    const ratio = total > 0 ? liked.length / total : 0
+    let comment = ""
+    if (ratio === 0) comment = "Cold hearted... 😿"
+    else if (ratio < 0.3) comment = "Hard to impress? 😼"
+    else if (ratio < 0.7) comment = "You have good taste! 😺"
+    else if (ratio < 1) comment = "A true Cat Lover! 😻"
+    else comment = "Maximum Cat Energy! 😻🚀"
 
     return (
-        <div className="app results">
-            <h1>Your Cat Preferences</h1>
-            <div className="comment">{comment}</div>
-            <p>You liked {liked.length} out of {total} cats.</p>
-            <div className="progress-wrap">
-                <div className="progress-bar" style={{ width: `${progress}%` }} />
+        // Changed class name from "app results" to "results-view" to separate background concerns
+        <div className="results-view">
+            <canvas ref={canvasRef} className="rain-canvas" />
+            <div className="results-content">
+                <h1>Your Cat Preferences</h1>
+                <p className="result-comment">{comment}</p>
+                <p className="result-count">You liked {liked.length} out of {total} cats.</p>
+                <ResultsGrid liked={liked} />
+                <button onClick={() => window.location.reload()}>Run Again</button>
             </div>
-            <ResultsGrid liked={liked} loading={progress < 100} />
-            {progress === 100 && <button onClick={() => window.location.reload()}>Run Again</button>}
         </div>
     )
 }
 
-function ResultsGrid({ liked, loading }) {
+function ResultsGrid({ liked }) {
+    if (liked.length === 0) return <div style={{ height: '200px' }}></div>
     return (
         <div className="liked-grid">
             {liked.map(cat => (
-                <ResultTile key={cat.id} url={cat.url} showSkeleton={loading} />
-            ))}
-        </div>
-    )
-}
-
-function ResultTile({ url, showSkeleton }) {
-    const [loaded, setLoaded] = useState(false)
-    return (
-        <div className="result-tile">
-            {(!loaded || showSkeleton) && (
-                <div className="tile-skeleton">
-                    <div className="spinner" />
+                <div key={cat.id} className="result-tile">
+                    <img src={cat.url} alt="" />
                 </div>
-            )}
-            <img src={url}
-                alt=""
-                style={{ display: loaded && !showSkeleton ? "block" : "none" }}
-                onLoad={() => setLoaded(true)}
-            />
+            ))}
         </div>
     )
 }
